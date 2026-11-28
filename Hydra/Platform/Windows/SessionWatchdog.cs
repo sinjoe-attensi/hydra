@@ -38,10 +38,19 @@ internal sealed class SessionWatchdog(ILogger<SessionWatchdog> log, string child
         }
         else if (ClaimIfExited() is { } exited)
         {
-            var backoffMs = _backoffMs.Next();
-            log.LogWarning("Child exited unexpectedly, restarting in {Backoff}s", backoffMs / 1000);
+            var restartRequested = Win32Session.TryGetExitCode(exited.Handle, out var exitCode) && IsRestartRequest(exitCode);
             exited.Dispose();
-            await Task.Delay(backoffMs, cancel);
+            if (restartRequested)
+            {
+                // the child asked for this (network or profile change, update) — relaunch now, not as a crash
+                log.LogInformation("Child exited to restart, relaunching");
+            }
+            else
+            {
+                var backoffMs = _backoffMs.Next();
+                log.LogWarning("Child exited unexpectedly, restarting in {Backoff}s", backoffMs / 1000);
+                await Task.Delay(backoffMs, cancel);
+            }
             if (session != Win32Session.NoSession)
                 StartChild(session);
         }
@@ -59,6 +68,8 @@ internal sealed class SessionWatchdog(ILogger<SessionWatchdog> log, string child
         await StopChild();
         _stopEvent?.Dispose();
     }
+
+    internal static bool IsRestartRequest(uint exitCode) => exitCode == ProcessRestart.SessionChildRestartExitCode;
 
     private ChildProcess? ClaimIfExited()
     {

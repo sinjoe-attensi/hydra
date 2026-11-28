@@ -8,11 +8,21 @@ internal static partial class ProcessRestart
 {
     private static readonly Toggle Restarting = new(); // one-shot latch — restart already initiated
 
+    // exit code a Windows session child uses to ask the service's SessionWatchdog for a fresh child
+    internal const int SessionChildRestartExitCode = 75;
+
+    // a Windows session child is relaunched by the service's SessionWatchdog when it exits, so starting its own
+    // replacement as well leaves two processes on the relay under one hostname, kicking each other off
+    internal static bool StartsOwnReplacement(bool isWindows, bool isSessionChild) => !(isWindows && isSessionChild);
+
     internal static void Restart()
     {
         // one restart only — a racing caller (NetworkWatcher + SelfUpdater, or an event burst) must not
         // spawn a second process (Windows) before Environment.Exit runs
         if (!Restarting.TrySet()) return;
+
+        if (!StartsOwnReplacement(OperatingSystem.IsWindows(), RunMode.IsSessionChild))
+            Environment.Exit(SessionChildRestartExitCode);
 
         var exePath = Environment.ProcessPath!;
 

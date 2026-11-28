@@ -79,6 +79,13 @@ internal static partial class Win32Session
         return code != 259; // STILL_ACTIVE
     }
 
+    internal static bool TryGetExitCode(SafeProcessHandle handle, out uint code)
+    {
+        code = 0;
+        if (handle.IsInvalid || handle.IsClosed) return false;
+        return GetExitCodeProcess(handle, out code) && code != 259; // STILL_ACTIVE
+    }
+
     internal static void KillProcess(SafeProcessHandle handle)
     {
         if (!handle.IsInvalid && !handle.IsClosed)

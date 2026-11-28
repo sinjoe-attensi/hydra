@@ -46,4 +46,14 @@ public class ProcessRestartTests
         var missing = Path.Combine(TestPaths.FreshFixtureRoot(nameof(ProcessRestartTests)), "never-created");
         Assert.DoesNotThrow(() => ProcessRestart.DropDiagnosticEndpoint(missing, 4242));
     }
+
+    // under the Windows service the watchdog starts the replacement; a second one from here would share the
+    // hostname on the relay and the two would kick each other off
+    [TestCase(false, false, true)]
+    [TestCase(true, false, true)]
+    [TestCase(true, true, false)]
+    public void StartsOwnReplacement_LeavesASessionChildToTheWatchdog(bool isWindows, bool isSessionChild, bool expected)
+    {
+        Assert.That(ProcessRestart.StartsOwnReplacement(isWindows, isSessionChild), Is.EqualTo(expected));
+    }
 }
