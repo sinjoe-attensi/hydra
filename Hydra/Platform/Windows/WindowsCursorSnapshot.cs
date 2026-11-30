@@ -11,8 +11,21 @@ internal sealed class WindowsCursorSnapshot : IDisposable
         NativeMethods.OCR_SIZEALL, NativeMethods.OCR_NO, NativeMethods.OCR_HAND, NativeMethods.OCR_APPSTARTING,
     ];
 
+    // snapshots whose blank is in place. The blank is system-wide and outlives the process, so a process leaving
+    // without disposing (a restart's Environment.Exit) would leave it behind for the next one, which never hid it
+    private static readonly HashSet<WindowsCursorSnapshot> Hidden = [];
+
     private nint[]? _saved;
     public bool IsHidden { get; private set; }
+
+    // puts back the cursors every hidden snapshot saved — the user's own, which SPI_SETCURSORS cannot reload from
+    // a winlogon token. For a process about to exit without disposing.
+    internal static void ShowAll()
+    {
+        WindowsCursorSnapshot[] hidden;
+        lock (Hidden) hidden = [.. Hidden];
+        foreach (var snapshot in hidden) snapshot.Show();
+    }
 
     public unsafe void Hide()
     {
@@ -39,6 +52,7 @@ internal sealed class WindowsCursorSnapshot : IDisposable
         }
         NativeMethods.DestroyCursor(blank);
         IsHidden = true;
+        lock (Hidden) Hidden.Add(this);
     }
 
     public void Show()
@@ -46,6 +60,7 @@ internal sealed class WindowsCursorSnapshot : IDisposable
         if (!IsHidden) return;
         Restore();
         IsHidden = false;
+        lock (Hidden) Hidden.Remove(this);
     }
 
     private void Restore()
@@ -69,6 +84,8 @@ internal sealed class WindowsCursorSnapshot : IDisposable
     public void Dispose()
     {
         if (IsHidden) Restore();
+        IsHidden = false;
+        lock (Hidden) Hidden.Remove(this);
         DestroySaved();
     }
 

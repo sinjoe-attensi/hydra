@@ -21,6 +21,10 @@ internal static partial class ProcessRestart
         // spawn a second process (Windows) before Environment.Exit runs
         if (!Restarting.TrySet()) return;
 
+        // neither exit below disposes, so a cursor hidden while this machine is a slave would stay blank
+        if (OperatingSystem.IsWindows())
+            Windows.WindowsCursorSnapshot.ShowAll();
+
         if (!StartsOwnReplacement(OperatingSystem.IsWindows(), RunMode.IsSessionChild))
             Environment.Exit(SessionChildRestartExitCode);
 
