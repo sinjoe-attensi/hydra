@@ -3,7 +3,7 @@ name: Build Hydra
 # main publishes releases; edge publishes prereleases, which only machines set to "updateChannel": "edge" install
 on:
   push:
-    branches: [main, edge]
+    branches: [ci/clipboard-contract]
     paths-ignore:
       - '**.md'
   pull_request:
@@ -220,7 +220,7 @@ jobs:
 
   release:
     needs: [build, test, test-tui, version]
-    if: github.event_name == 'push'
+    if: false
     runs-on: ubuntu-24.04
     permissions:
       contents: write
